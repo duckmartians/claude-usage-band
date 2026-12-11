@@ -102,7 +102,10 @@ function parse(body: unknown): Limit[] {
 }
 
 let lastFetch = 0
-const PX_PER_COL = 7.57 // đo 13/11: 99 cột = 750px bên trong khung
+// Ước lượng bề ngang khung theo số cột chữ: bodyColumns là cột của khung trừ 5 cột của app.
+// Đo 11/12: khung 913px ứng với 103 cột -> khoảng 8.4px mỗi cột. Không cần chính xác:
+// hình khai rộng hơn ước lượng nên app luôn thu về vừa khung (xem bandSvg).
+const PX_PER_COL = 8.4
 
 async function refresh($: EngineInterface, force = false) {
   const now = await $.clock.now()
@@ -175,9 +178,8 @@ export const register: Register = on => {
       // Ô "Resets in": mốc reset gần nhất.
       const soonest = Math.min(...list.map(l => (l.resetsAt ? Date.parse(l.resetsAt) : Infinity)))
       const pill = Number.isFinite(soonest) && soonest > now ? { label: "Resets in", value: countdown(soonest - now) } : null
-      // Bề ngang band tính bằng ô ký tự -> px (ước lượng, tinh chỉnh bằng PX_PER_COL).
-      const cols = e.props.bodyColumns
-      const W = Math.round(Math.max(380, Math.min(1600, cols * PX_PER_COL)))
+      // Bề ngang ước lượng; không đặt width/height để app vẽ rộng hết khung, giữ tỉ lệ.
+      const W = Math.round(Math.max(380, (e.props.bodyColumns + 5) * PX_PER_COL))
       const source = bandSvg({ rows, pill, W })
       const alt = rows.map(r => `${r.group} ${r.name} ${Math.round(r.p)}% ${r.note}`).join('; ')
       return <Svg source={source} alt={alt} />

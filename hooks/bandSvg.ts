@@ -1,5 +1,5 @@
 // Dải giới hạn kiểu "card phát sáng". Dùng chung cho bản mô phỏng và mod.
-// rows: [{ group, name, p, note, icon }], pill: { label, value }, W: chiều rộng px
+// rows: [{ group, name, p, note, icon }], pill: { label, value }, W: bề ngang ước lượng của khung (px)
 export type BandIcon = 'rocket' | 'crown' | 'clock'
 export type BandRow = { group: string; name: string; p: number; note: string; icon: BandIcon }
 export type BandData = { rows: BandRow[]; pill: { label: string; value: string } | null; W: number }
@@ -120,5 +120,8 @@ export function bandSvg({ rows, pill, W }: BandData): string {
     body += star4(sx - 21, sy - 9, 2, '#93c5fd') + star4(sx + 15, sy + 10, 1.6, '#c4b5fd')
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${F}">${defs}${body}</svg>`
+  // Khai bề ngang lớn hơn ước lượng (OVER): app luôn thu hình về đúng bề ngang khung, giữ tỉ lệ,
+  // nên band luôn giãn hết khung; ước lượng lệch chỉ làm chữ to/nhỏ đi vài phần trăm.
+  const OVER = 1.15
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * OVER)}" height="${+(H * OVER).toFixed(2)}" viewBox="0 0 ${W} ${H}" font-family="${F}">${defs}${body}</svg>`
 }
