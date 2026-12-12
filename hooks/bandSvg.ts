@@ -1,7 +1,8 @@
 // Dải giới hạn kiểu "card phát sáng". Dùng chung cho bản mô phỏng và mod.
 // rows: [{ group, name, p, note, icon }], pill: { label, value }, W: bề ngang ước lượng của khung (px)
 export type BandIcon = 'rocket' | 'crown' | 'clock'
-export type BandRow = { group: string; name: string; p: number; note: string; icon: BandIcon }
+// left: giờ đếm ngược riêng của cụm (cụm 5 giờ khi gói có cả mốc 5 giờ lẫn mốc tuần).
+export type BandRow = { group: string; name: string; p: number; note: string; icon: BandIcon; left?: string }
 export type BandData = { rows: BandRow[]; pill: { label: string; value: string } | null; W: number }
 
 export function bandSvg({ rows, pill, W }: BandData): string {
@@ -14,19 +15,25 @@ export function bandSvg({ rows, pill, W }: BandData): string {
   // Bớt dần khi hẹp: thanh mỗi cụm phải còn >= 50px, không thì bỏ sao phải, rồi bỏ ô reset.
   const compact = rows.length >= 3
   const SEG_GAP = compact ? 16 : 22
-  const nameW = Math.ceil(Math.max(...rows.map(r => String(r.name).length)) * 6.9)
+  let nameW = Math.ceil(Math.max(...rows.map(r => String(r.name).length)) * 6.9)
   const X = { spark: 24, div1: 44 }
   const segL = 58
+  // Phần chữ đếm ngược thêm vào sau % của cụm có `left`.
+  const extra = (r: BandRow) => (r.left ? Math.ceil(r.left.length * 7.4) + 12 : 0)
+  const sumExtra = rows.reduce((a, r) => a + extra(r), 0)
   const PILL = { w: compact ? 82 : 150, h: 26, x: 0 }
   const layout = (deco: boolean, withPill: boolean) => {
     const edge = W - (deco ? 54 : 14)
     const segR = (withPill ? edge - PILL.w : edge) - 14
-    const segW = (segR - segL - SEG_GAP * (rows.length - 1)) / rows.length
-    return { deco, withPill, edge, segW, bar: segW - 40 - 21 - nameW - 10 }
+    const segW = (segR - segL - SEG_GAP * (rows.length - 1) - sumExtra) / rows.length
+    return { deco, withPill, edge, segW, bar: segW - 40 - 21 - nameW - (nameW ? 10 : 4) }
   }
   let L = layout(W >= 640, !!pill)
   if (L.bar < 50 && L.deco) L = layout(false, L.withPill)
-  if (L.bar < 50 && L.withPill) L = layout(false, false)
+  // Gói có mốc 5 giờ (cụm mang `left`): ô bên phải là giờ reset tuần, giữ lại, chịu thanh ngắn hơn.
+  if (L.bar < 50 && L.withPill && !rows.some(r => r.left)) L = layout(false, false)
+  // Vẫn chật: bỏ tên, chỉ giữ biểu tượng (đồng hồ = 5 giờ, tên lửa = mọi model, vương miện = theo model).
+  if (L.bar < 40) { nameW = 0; L = layout(L.deco, L.withPill) }
   const showDeco = L.deco, showPill = L.withPill, segW = L.segW
   PILL.x = L.edge - PILL.w
   const defs = `
@@ -81,17 +88,19 @@ export function bandSvg({ rows, pill, W }: BandData): string {
   body += `<line x1="${X.div1}" y1="10" x2="${X.div1}" y2="${H - 10}" stroke="#ffffff22"/>`
 
   // Các cụm nằm ngang, chia đều bề rộng; thanh trong mỗi cụm co giãn.
+  let xs = segL
   rows.forEach((r, i) => {
-    const x0 = segL + i * (segW + SEG_GAP)
+    const x0 = xs
+    xs += segW + extra(r) + SEG_GAP
     const cy = mid
     const f = Math.max(0, Math.min(1, r.p / 100))
     const grad = r.p >= 90 ? 'gRed' : r.icon === 'crown' ? 'gGold' : 'gBlue'
     if (i > 0) body += `<line x1="${x0 - SEG_GAP / 2}" y1="13" x2="${x0 - SEG_GAP / 2}" y2="${H - 13}" stroke="#ffffff1c"/>`
     const ownW = Math.ceil(String(r.name).length * 6.9)
     const nameEnd = x0 + 21 + nameW
-    body += icons[r.icon](nameEnd - ownW - 21, cy)
-    body += `<text x="${nameEnd}" y="${cy}" dominant-baseline="central" text-anchor="end" font-size="13" fill="#e2e8f0">${esc(r.name)}</text>`
-    const barX = x0 + 21 + nameW + 10
+    body += icons[r.icon](nameW ? nameEnd - ownW - 21 : x0, cy)
+    if (nameW) body += `<text x="${nameEnd}" y="${cy}" dominant-baseline="central" text-anchor="end" font-size="13" fill="#e2e8f0">${esc(r.name)}</text>`
+    const barX = x0 + 21 + nameW + (nameW ? 10 : 4)
     const pctX = x0 + segW
     const barW = Math.max(30, pctX - 40 - barX)
     body += `<rect x="${barX}" y="${cy - 4}" width="${barW}" height="8" rx="4" fill="#ffffff12" stroke="#ffffff10"/>`
@@ -101,6 +110,7 @@ export function bandSvg({ rows, pill, W }: BandData): string {
       body += `<rect x="${barX}" y="${cy - 4}" width="${w}" height="8" rx="4" fill="url(#${grad})"/>`
     }
     body += `<text x="${pctX}" y="${cy}" dominant-baseline="central" text-anchor="end" fill="#ffffff" font-size="14" font-weight="700">${Math.round(r.p)}%</text>`
+    if (r.left) body += `<text x="${pctX + 10}" y="${cy}" dominant-baseline="central" fill="url(#gCyan)" font-size="12.5" font-weight="700">${esc(r.left)}</text>`
   })
 
   // Ô "Resets in"

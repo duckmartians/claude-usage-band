@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Ctx, Limit } from '../types'
 import { bandSvg } from './bandSvg'
-import type { BandIcon } from './bandSvg'
+import type { BandIcon, BandRow } from './bandSvg'
 
 const limits = atom({ plugin: 'usage-band', key: 'limits' } as const, [] as Limit[])
 const ctx = atom({ plugin: 'usage-band', key: 'ctx' } as const, null as Ctx | null)
@@ -173,10 +173,20 @@ export const register: Register = on => {
         const full = full_[i] ?? ''
         const [g, nm] = full.includes(' · ') ? (full.split(' · ') as [string, string]) : ['Session', '5 hours']
         const icon: BandIcon = full.includes(' · ') ? (nm === 'all models' ? 'rocket' : 'crown') : 'clock'
-        return { group: g, name: nm === 'all models' ? 'All models' : nm, p: l.percentUsed, note: resets(l.resetsAt, now), icon }
+        const row: BandRow = { group: g, name: nm === 'all models' ? 'All models' : nm, p: l.percentUsed, note: resets(l.resetsAt, now), icon }
+        return row
       })
-      // Ô "Resets in": mốc reset gần nhất.
-      const soonest = Math.min(...list.map(l => (l.resetsAt ? Date.parse(l.resetsAt) : Infinity)))
+      // Gói có cả mốc 5 giờ lẫn mốc tuần (Max): cụm 5 giờ mang giờ đếm ngược riêng,
+      // ô "Resets in" dành cho mốc tuần. Chỉ có một loại mốc (Ultra) thì như cũ.
+      const left = (l: Limit) => (l.resetsAt ? Date.parse(l.resetsAt) - now : NaN)
+      const weekly = rows.some(r => r.icon !== 'clock')
+      const session = rows.some(r => r.icon === 'clock')
+      if (weekly && session) rows.forEach((r, i) => {
+        const ms = left(list[i]!)
+        if (r.icon === 'clock' && ms > 0) r.left = countdown(ms)
+      })
+      const pool = list.filter((_, i) => !(weekly && session) || rows[i]!.icon !== 'clock')
+      const soonest = Math.min(...pool.map(l => (l.resetsAt ? Date.parse(l.resetsAt) : Infinity)))
       const pill = Number.isFinite(soonest) && soonest > now ? { label: "Resets in", value: countdown(soonest - now) } : null
       // Bề ngang ước lượng; không đặt width/height để app vẽ rộng hết khung, giữ tỉ lệ.
       const W = Math.round(Math.max(380, (e.props.bodyColumns + 5) * PX_PER_COL))
