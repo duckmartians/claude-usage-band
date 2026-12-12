@@ -22,7 +22,7 @@ These are rendered from the mod's own drawing code with sample numbers, shown ab
 
 ![A limit at 94% shows a red bar](assets/high.png)
 
-**Plan with a 5-hour session limit.** Each limit gets its own bar, and the countdown keeps only the time.
+**Plan with a 5-hour session limit.** Each limit gets its own bar. The 5-hour bar carries its own countdown, and the box on the right counts down to the weekly reset. With four or more limits in a narrow window, the names give way to their icons (clock: 5 hours, rocket: all models, crown: per model).
 
 ![Three limits: 5 hours, All models and Fable](assets/session.png)
 
